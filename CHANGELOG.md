@@ -4,6 +4,21 @@ All notable changes to `achery-specs` (the templates, rules, process docs and CL
 
 ## [Unreleased]
 
+### Changed
+- Release: merging a version bump to `main` publishes it. `release.yml` runs on `main`, publishes an untagged version to npm, then tags the merge commit and creates the GitHub Release; pushing a `v*` tag no longer does anything
+- Release: `scripts/release.mjs` and `pnpm release:prepare | release:check | release:status`; a `Release check` CI job fails a bumped version that has no changelog section
+
+### Fixed
+- Changelog: 1.1.1's entries were filed under 1.1.0, so the v1.1.1 GitHub Release had empty notes
+
+---
+
+## [1.1.1] - 2026-10-26
+
+### Fixed
+- Release workflow: drops `setup-node`'s `registry-url`, whose placeholder token hid a failed trusted-publishing exchange behind a 404, and publishes with `--loglevel verbose` so the exchange's error is in the log
+- `package.json`: `bin` and `repository.url` in the form npm normalises to, so publishing no longer prints auto-correction warnings
+
 ---
 
 ## [1.1.0] - 2026-10-26
@@ -16,10 +31,6 @@ All notable changes to `achery-specs` (the templates, rules, process docs and CL
 
 ### Changed
 - `check` report: per-spec ratios count manual criteria as covered and show `(N manual)`; the total line adds `(+N verified manually)`
-
-### Fixed
-- Release workflow: drops `setup-node`'s `registry-url`, whose placeholder token hid a failed trusted-publishing exchange behind a 404, and publishes with `--loglevel verbose` so the exchange's error is in the log
-- `package.json`: `bin` and `repository.url` in the form npm normalises to, so publishing no longer prints auto-correction warnings
 
 ---
 
@@ -51,6 +62,7 @@ All notable changes to `achery-specs` (the templates, rules, process docs and CL
 ### Added
 - Templates, rules and process docs (markdown only)
 
-[Unreleased]: https://github.com/fwestling/achery-specs/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/fwestling/achery-specs/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/fwestling/achery-specs/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/fwestling/achery-specs/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/fwestling/achery-specs/releases/tag/v1.0.0

@@ -1,11 +1,29 @@
 name: Checks
 
+# Release check, typecheck, tests and build. Runs on pull requests and every push, and is called by
+# release.yml before it publishes.
+
 on:
   pull_request:
   push:
     branches: ['**']
+  workflow_call:
 
 jobs:
+  release-check:
+    name: Release check
+    # A bumped version needs its changelog section before merge, because merging releases it
+    # (release.yml). Fix with `pnpm release:prepare`.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/release.mjs check
+
   checks:
     runs-on: ubuntu-latest
     steps:

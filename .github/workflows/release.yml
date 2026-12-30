@@ -1,68 +1,86 @@
 name: Release
 
+# Releases whatever main's version says. When package.json's version has no v<version> tag yet, after
+# the checks pass: build, publish to npm, then tag this commit and create the GitHub Release from the
+# version's CHANGELOG.md section. Bump the version and run `pnpm release:prepare` on the branch; merging
+# is the release. See README.md.
+#
+# npm trusted publishing (OIDC): no npm token in the repo. npmjs.com names this workflow file
+# (release.yml) and the `release` environment; renaming either stops publishing.
+#
+# Safe to re-run: a version already on npm isn't published again, and a tagged version is skipped.
+# Tags are made with GITHUB_TOKEN, so they don't start other workflows; nothing listens for tags.
+
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
-    name: Publish release
+  plan:
+    name: Find untagged versions
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.status.outputs.package }}
+      package_version: ${{ steps.status.outputs.package_version }}
+      package_tag: ${{ steps.status.outputs.package_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Every untagged version has a changelog section
+        run: node scripts/release.mjs check
+      - id: status
+        run: node scripts/release.mjs status --github-output
+
+  checks:
+    needs: plan
+    if: needs.plan.outputs.package == 'true'
+    uses: ./.github/workflows/checks.yml
+
+  publish:
+    name: Publish package
+    needs: [plan, checks]
+    if: needs.plan.outputs.package == 'true'
     runs-on: ubuntu-latest
     environment: release
     permissions:
-      contents: write
-      # npm trusted publishing (OIDC): no npm token in the repo
-      id-token: write
-
+      contents: write # the tag and GitHub release
+      id-token: write # proves this run's identity to npm
     steps:
       - uses: actions/checkout@v4
-
       - uses: pnpm/action-setup@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
           # No registry-url: it writes a placeholder auth token, which npm falls back to (as a misleading
           # 404) when the OIDC exchange fails. Without it a failed exchange is a clear ENEEDAUTH.
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Extract version from tag
-        id: pkg
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Extract changelog section
-        run: |
-          VERSION="${{ steps.pkg.outputs.version }}"
-          awk "/^## \[$VERSION\]/{found=1; next} found && /^## \[/{exit} found{print}" CHANGELOG.md > /tmp/release_notes.md
-
-      - name: Test and build
-        run: |
-          pnpm typecheck
-          pnpm test
-          pnpm build
-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
       # Trusted publishing needs npm >= 11.5.1; npm runs the OIDC exchange, so publish with npm, not pnpm
-      - name: Update npm
-        run: npm install -g npm@11
-
+      - run: npm install -g npm@11
       - name: Publish to npm
+        env:
+          VERSION: ${{ needs.plan.outputs.package_version }}
         run: |
-          VERSION="${{ steps.pkg.outputs.version }}"
           if npm view "achery-specs@$VERSION" version >/dev/null 2>&1; then
             echo "achery-specs@$VERSION is already on npm; skipping publish"
           else
             # verbose: npm logs why an OIDC token exchange failed only at this level
             npm publish --access public --loglevel verbose
           fi
-
-      - name: Create GitHub Release
+      - name: Tag and create the GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.package_tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --title "$GITHUB_REF_NAME" \
-            --notes-file /tmp/release_notes.md
+          node scripts/release.mjs notes package > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest
