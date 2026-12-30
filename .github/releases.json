@@ -1,0 +1,14 @@
+{
+  "$comment": "Read by scripts/release.mjs. Each target is released when its version has no tag yet. See the Releasing section of README.md.",
+  "repo": "fwestling/achery-specs",
+  "targets": [
+    {
+      "name": "package",
+      "versionFile": "package.json",
+      "changelog": "CHANGELOG.md",
+      "tagPrefix": "v",
+      "npm": true,
+      "latest": true
+    }
+  ]
+}

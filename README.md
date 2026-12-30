@@ -178,8 +178,11 @@ pnpm build       # → dist/
 node dist/cli.js check --root ../mandrel
 ```
 
-Releases follow the achery-workshop pattern: bump `package.json`, promote
-`[Unreleased]` in `CHANGELOG.md`, merge, then tag `v{version}` and push the tag.
-`.github/workflows/release.yml` publishes to npm through npm trusted publishing
-(OIDC, no token; configured on the package's npmjs.com settings) and creates the
-GitHub Release. It skips the publish if that version is already on npm.
+Releases follow the achery-workshop pattern (its `docs/releasing.md`): bump
+`package.json`, add entries under `[Unreleased]` in `CHANGELOG.md`, and run
+`pnpm release:prepare` before merging (the `Release check` job fails until you
+do). Merging is the release: `.github/workflows/release.yml` sees a version with
+no `v{version}` tag, runs the checks, publishes to npm through npm trusted
+publishing (OIDC, no token; configured on the package's npmjs.com settings),
+then tags the merge commit and creates the GitHub Release from the changelog.
+It skips the publish if that version is already on npm. Don't push tags by hand.
